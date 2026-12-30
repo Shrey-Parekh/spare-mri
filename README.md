@@ -58,7 +58,16 @@ Save these two files from the ACRIN 6698 page in `data/raw/`, then run `uv run p
 | T2-weighted at both visits | 227 | 72 | 155 |
 | Contrast MRI at both visits | **225** | **72** | **153** |
 
-The counts come from the scan list. The images themselves have not been checked yet.
+The counts come from the scan list. The images are checked after download.
+
+## Download the scans
+
+About 70 GB for all 225 patients. Finished series are skipped, so the command can be stopped and run again.
+
+```
+uv run python -m spare_mri.download --patient ACRIN-6698-982086
+uv run python -m spare_mri.download --all
+```
 
 ## Rules
 

@@ -38,6 +38,7 @@ def load_series(path):
             "visit": "V" + df["Study Description"].str[-1],
             "description": df["Series Description"],
             "uid": df["Series Instance UID"],
+            "images": df["Image Count"],
             "bytes": df["File Size"],
         }
     )
