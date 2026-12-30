@@ -1,0 +1,25 @@
+[project]
+name = "spare-mri"
+version = "0.1.0"
+description = "Selective contrast for pathological response prediction with breast MRI"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "numpy",
+    "openpyxl",
+    "pandas",
+    "pydicom",
+    "pyyaml",
+    "scikit-learn",
+    "simpleitk",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

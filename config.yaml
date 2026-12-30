@@ -1,0 +1,19 @@
+# One place for every setting. Relative paths start from this folder.
+paths:
+  raw: data/raw              # can be another drive, e.g. D:/spare-mri/raw
+  processed: data/processed
+  outputs: outputs
+
+seed: 42
+
+# Visits are written V0 to V3 here because ACRIN 6698 calls them T0 to T3,
+# and its visit "T2" is easy to confuse with the T2-weighted sequence.
+visits: [V0, V1]             # before treatment, early treatment
+
+inputs:
+  contrast_free: [DWI, ADC, T2W]
+  contrast: [DCE]
+
+# Highest accepted share of flagged patients who reach pCR.
+# Set after the patient count, before any model results are seen.
+false_alert_limit: null

@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Patient data and results never go into git
+/data/**
+/outputs/**
+!/data/**/
+!.gitkeep
+*.dcm
+*.nii
+*.nii.gz
+*.tcia
