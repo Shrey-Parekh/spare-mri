@@ -32,7 +32,9 @@ def load_patients(path):
             "hrher4g": "subtype",
         }
     )
-    return df.set_index("patient")[["V0", "V1", "qc_V0", "qc_V1", "pcr", "subtype", "age"]]
+    # The split used by the published BMMR2 challenge, empty for patients outside it.
+    df["bmmr2"] = df["BMMR2_TRAIN"].map({1: "train"}).fillna(df["BMMR2_TEST"].map({1: "test"}))
+    return df.set_index("patient")[["V0", "V1", "qc_V0", "qc_V1", "pcr", "subtype", "age", "bmmr2"]]
 
 
 def load_series(path):

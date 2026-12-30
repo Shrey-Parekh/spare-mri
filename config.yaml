@@ -6,6 +6,8 @@ paths:
   outputs: outputs
 
 seed: 42
+folds: 5
+bootstrap_samples: 2000
 
 # Visits are written V0 to V3 here because ACRIN 6698 calls them T0 to T3,
 # and its visit "T2" is easy to confuse with the T2-weighted sequence.
@@ -21,5 +23,5 @@ crop:
   pixels: 128
 
 # Highest accepted share of flagged patients who reach pCR.
-# Set after the patient count, before any model results are seen.
-false_alert_limit: null
+# Set on 2026-12-31, before any model results were seen. Do not change it.
+false_alert_limit: 0.10

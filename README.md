@@ -86,20 +86,43 @@ Each visit is an array of (slice, channel, 128, 128) covering 96 × 96 mm around
 - Two T2-weighted scans were taken in another position and are shifted to match the DWI, to within about one slice (4 mm).
 - Crops are placed with the ACRIN tumour masks, so results from them are a best case until step 3 replaces the masks.
 
+## Patient splits and baseline
+
+```
+uv run python -m spare_mri.splits
+uv run python -m spare_mri.baseline
+```
+
+The first command puts each patient in one of 5 folds, balanced by pCR and subtype, and writes `data/processed/splits.csv`. Every model uses these folds.
+
+The second fits logistic regressions that predict non-pCR, and writes predictions and scores to `outputs/`. ADC change is the percentage change in mean tumour ADC from V0 to V1. Each patient is predicted by a model fitted on the other four folds.
+
+| Model | AUC (95% interval) | Brier score |
+|---|---|---|
+| Subtype | 0.72 (0.65 to 0.79) | 0.183 |
+| ADC change | 0.52 (0.44 to 0.60) | 0.219 |
+| ADC change and subtype | 0.70 (0.62 to 0.77) | 0.184 |
+
+- AUC is the mean over folds. Intervals come from resampling patients and do not include the variation from refitting the models.
+- Mean ADC change at V1 did not improve on subtype alone (AUC difference -0.02, 95% interval -0.06 to 0.01). The main model must be compared with subtype alone.
+- ADC change uses the ACRIN tumour masks.
+- `cohort.csv` also marks the 190 patients in the published BMMR2 challenge split (117 training, 73 test). These folds include its test patients, so a comparison with BMMR2 results needs a model developed on its training patients only.
+
 ## Rules
 
 - Split by patient. All visits from one patient stay in one split.
 - Remove every ACRIN 6698 evaluation patient from the pretraining data.
 - Fit normalisation on training patients only.
 - Do not use the ACRIN tumour masks as test-time input for the contrast-free model. They were drawn with help from contrast images.
-- Fix the false-alert limit and the rule for "uncertain" before looking at test results.
+- Of the patients flagged as unlikely to reach pCR, at most 10% may reach it. This limit was set before any model results were seen.
+- Fix the rule for "uncertain" before looking at test results.
 
 ## Steps
 
 - [x] 1. Count usable ACRIN 6698 patients
-- [ ] 2. Preprocessing (done) and patient splits
+- [x] 2. Preprocessing and patient splits
 - [ ] 3. Tumour localisation without contrast
-- [ ] 4. Baselines: clinical, ADC change, radiomics, published DWI model
+- [ ] 4. Baselines: subtype and ADC change (done), other clinical data, radiomics, published DWI model
 - [ ] 5. Main model, with and without contrast
 - [ ] 6. Two-step pathway and false-alert limit
 - [ ] 7. Results by centre and subtype

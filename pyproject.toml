@@ -3,7 +3,7 @@ name = "spare-mri"
 version = "0.1.0"
 description = "Selective contrast for pathological response prediction with breast MRI"
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "idc-index>=0.14.0",
     "numpy",
@@ -11,7 +11,7 @@ dependencies = [
     "pandas",
     "pydicom",
     "pyyaml",
-    "scikit-learn",
+    "scikit-learn>=1.10",
     "simpleitk",
 ]
 
