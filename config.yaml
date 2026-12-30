@@ -1,6 +1,7 @@
 # One place for every setting. Relative paths start from this folder.
 paths:
-  raw: data/raw              # can be another drive, e.g. D:/spare-mri/raw
+  raw: data/raw
+  scans: D:/spare-mri/scans   # about 70 GB, change this on another computer
   processed: data/processed
   outputs: outputs
 

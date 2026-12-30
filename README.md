@@ -25,7 +25,7 @@ uv run pytest
 | `config.yaml` | All settings |
 | `src/spare_mri/` | Code |
 | `tests/` | Tests |
-| `data/raw/` | Downloaded data, never edited |
+| `data/raw/` | Downloaded spreadsheets, never edited |
 | `data/processed/` | Data made by the code |
 | `outputs/` | Results, figures and models |
 
@@ -62,7 +62,7 @@ The counts come from the scan list. The images are checked after download.
 
 ## Download the scans
 
-About 70 GB for all 225 patients. Finished series are skipped, so the command can be stopped and run again.
+About 70 GB for all 225 patients, from the free [NCI Imaging Data Commons](https://portal.imaging.datacommons.cancer.gov/). Set `paths.scans` in `config.yaml` to a drive with enough space. Finished series are skipped, so the command can be stopped and run again.
 
 ```
 uv run python -m spare_mri.download --patient ACRIN-6698-982086
