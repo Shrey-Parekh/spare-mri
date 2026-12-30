@@ -13,6 +13,12 @@ SCANS = {
     # Axial T2-weighted scans, without the fat, in-phase, out-of-phase and field maps.
     "T2W": r"^ISPY2: (?!Fat:|IP:|OP:|InPhase|OutPhase|Fieldmap|COR |Sag |.*_sag_).*(?:T2|STIR|TIRM|VISTA)",
 }
+# Repeat T2-weighted scans taken in the same position as the DWI, unlike the other T2 scan of that visit.
+MATCHING_T2 = (
+    "1.3.6.1.4.1.14519.5.2.1.7695.4164.188799754239389911906848927137",
+    "1.3.6.1.4.1.14519.5.2.1.7695.4164.296145572879646012941129377489",
+    "1.3.6.1.4.1.14519.5.2.1.7695.4164.133824955649997488802432076757",
+)
 
 
 def load_patients(path):
@@ -73,11 +79,11 @@ def select_cohort(patients, series):
 
 
 def select_downloads(cohort, series):
-    """Keep the needed scans, with one T2-weighted series per visit (water image first)."""
+    """Keep the needed scans, with one T2-weighted series per visit (matching position, then water image, first)."""
     df = series[series["patient"].isin(cohort.index)].dropna(subset="scan")
     t2 = df[df["scan"].eq("T2W")]
-    water_first = t2["description"].str.contains("water", case=False).sort_values(ascending=False, kind="stable")
-    t2 = t2.loc[water_first.index].drop_duplicates(["patient", "visit"])
+    priority = 2 * t2["uid"].isin(MATCHING_T2) + t2["description"].str.contains("water", case=False)
+    t2 = t2.loc[priority.sort_values(ascending=False, kind="stable").index].drop_duplicates(["patient", "visit"])
     return pd.concat([df[df["scan"].ne("T2W")], t2])
 
 

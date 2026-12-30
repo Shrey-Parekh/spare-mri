@@ -15,6 +15,11 @@ inputs:
   contrast_free: [DWI, ADC, T2W]
   contrast: [DCE]
 
+# Square around the tumour, the same physical size for every patient.
+crop:
+  size_mm: 96
+  pixels: 128
+
 # Highest accepted share of flagged patients who reach pCR.
 # Set after the patient count, before any model results are seen.
 false_alert_limit: null

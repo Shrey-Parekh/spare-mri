@@ -1,6 +1,6 @@
 import pandas as pd
 
-from spare_mri.cohort import SCANS, select_cohort, select_downloads
+from spare_mri.cohort import MATCHING_T2, SCANS, select_cohort, select_downloads
 
 NAMES = {
     "ADC": "ACRIN-6698: ADC: from S7: bVals=0,100,600,800",
@@ -13,7 +13,7 @@ NAMES = {
 
 def make_series(patient, skip=()):
     return [
-        {"patient": patient, "site": "A", "visit": v, "scan": s, "description": NAMES[s], "bytes": 1}
+        {"patient": patient, "site": "A", "visit": v, "scan": s, "description": NAMES[s], "uid": f"{v}-{s}", "bytes": 1}
         for v in ("V0", "V1")
         for s in SCANS
         if (v, s) not in skip
@@ -54,10 +54,12 @@ def test_scan_names_match_only_their_own_type():
     assert not unwanted.str.contains(SCANS["T2W"], case=False).any()
 
 
-def test_download_keeps_one_t2_per_visit_and_prefers_water():
+def test_download_keeps_one_t2_per_visit_and_prefers_matching_then_water():
     series = pd.DataFrame(make_series("good"))
     water = {**series[series["scan"].eq("T2W")].iloc[0], "description": "ISPY2: WATER:T2fseidealarc_BP"}
-    series = pd.concat([series, pd.DataFrame([water])], ignore_index=True)
+    matching = {**series[series["scan"].eq("T2W")].iloc[1], "uid": MATCHING_T2[0]}
+    series = pd.concat([series, pd.DataFrame([water, {**water, "visit": "V1"}, matching])], ignore_index=True)
     t2 = select_downloads(pd.DataFrame(index=["good"]), series).query("scan == 'T2W'").set_index("visit")
     assert len(t2) == 2
     assert "WATER" in t2.loc["V0", "description"]
+    assert t2.loc["V1", "uid"] == MATCHING_T2[0]

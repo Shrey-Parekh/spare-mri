@@ -58,7 +58,7 @@ Save these two files from the ACRIN 6698 page in `data/raw/`, then run `uv run p
 | T2-weighted at both visits | 227 | 72 | 155 |
 | Contrast MRI at both visits | **225** | **72** | **153** |
 
-The counts come from the scan list. The images are checked after download.
+The counts come from the scan list. All 2,412 downloaded series were then checked for missing or unreadable images, and none were found.
 
 ## Download the scans
 
@@ -68,6 +68,23 @@ About 70 GB for all 225 patients, from the free [NCI Imaging Data Commons](https
 uv run python -m spare_mri.download --patient ACRIN-6698-982086
 uv run python -m spare_mri.download --all
 ```
+
+## Preprocessing
+
+`uv run python -m spare_mri.preprocess` takes about 5 minutes. It writes one file per patient to `data/processed/crops/` and the tumour ADC and volume at each visit to `data/processed/tumours.csv`.
+
+Each visit is an array of (slice, channel, 128, 128) covering 96 × 96 mm around the tumour, on every slice from its lowest to its highest point.
+
+| Channel | Content | Scale |
+|---|---|---|
+| 0 | DWI at b=800 | 0 to 1, from the 1st to the 99th percentile of the crop |
+| 1 | ADC | 10⁻³ mm²/s, limited to 0 to 3 |
+| 2 | T2-weighted | 0 to 1, as for DWI |
+
+- ADC is calculated from all b-values. The supplied ADC maps are almost blank outside the tumour in some patients, which would show the model where the tumour is.
+- When a visit has two DWI sets, the one taken in the same position as the T2-weighted scan is used.
+- Two T2-weighted scans were taken in another position and are shifted to match the DWI, to within about one slice (4 mm).
+- Crops are placed with the ACRIN tumour masks, so results from them are a best case until step 3 replaces the masks.
 
 ## Rules
 
@@ -80,7 +97,7 @@ uv run python -m spare_mri.download --all
 ## Steps
 
 - [x] 1. Count usable ACRIN 6698 patients
-- [ ] 2. Preprocessing and patient splits
+- [ ] 2. Preprocessing (done) and patient splits
 - [ ] 3. Tumour localisation without contrast
 - [ ] 4. Baselines: clinical, ADC change, radiomics, published DWI model
 - [ ] 5. Main model, with and without contrast
