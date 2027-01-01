@@ -71,15 +71,15 @@ uv run python -m spare_mri.download --all
 
 ## Preprocessing
 
-`uv run python -m spare_mri.preprocess` takes about 5 minutes. It writes one file per patient to `data/processed/crops/` and the tumour ADC and volume at each visit to `data/processed/tumours.csv`.
+`uv run python -m spare_mri.preprocess` takes about 2 minutes. It writes one file per patient to `data/processed/crops/` and the tumour ADC and volume at each visit to `data/processed/tumours.csv`.
 
 Each visit is an array of (slice, channel, 128, 128) covering 96 × 96 mm around the tumour, on every slice from its lowest to its highest point.
 
 | Channel | Content | Scale |
 |---|---|---|
-| 0 | DWI at b=800 | 0 to 1, from the 1st to the 99th percentile of the crop |
+| 0 | DWI at b=800 | 0 to 1 from the 1st to the 99th percentile of the whole scan, brighter values kept above 1 |
 | 1 | ADC | 10⁻³ mm²/s, limited to 0 to 3 |
-| 2 | T2-weighted | 0 to 1, as for DWI |
+| 2 | T2-weighted | 0 to 1 from the 1st to the 99th percentile of the crop, brighter values kept above 1 |
 
 - ADC is calculated from all b-values. The supplied ADC maps are almost blank outside the tumour in some patients, which would show the model where the tumour is.
 - When a visit has two DWI sets, the one taken in the same position as the T2-weighted scan is used.
@@ -88,21 +88,26 @@ Each visit is an array of (slice, channel, 128, 128) covering 96 × 96 mm around
 
 ### Repeat-scan check
 
-`uv run python -m spare_mri.repeat` takes about 3 minutes. It compares preprocessing settings on the 54 patients whose DWI was scanned twice at one visit, using five measurements of the tumour (mean, spread, 10th and 90th percentile, gradient) in both DWI and ADC. A setting replaces the current one only if the 99% interval of its gain in mean ICC is above zero. This rule was committed before the first full run, and pCR results are not used.
+`uv run python -m spare_mri.repeat` takes about 1 minute. It compares preprocessing settings on the 54 patients whose DWI was scanned twice at one visit, using five measurements of the tumour (mean, spread, 10th and 90th percentile, gradient) in both DWI and ADC. A setting replaces the first version only if the 99% interval of its gain in mean ICC is above zero. This rule was committed before the first full run, and pCR results are not used.
 
 | Setting | Mean ICC | Gain (99% interval) |
 |---|---|---|
-| Current: scaled on the crop, 128 pixels, no motion correction | 0.722 | |
+| First version: scaled on the crop, 128 pixels, no motion correction | 0.722 | |
 | DWI scaled on the whole volume | 0.827 | 0.105 (-0.053 to 0.237) |
 | DWI scaled on the body | 0.780 | 0.058 (-0.096 to 0.205) |
 | 96 pixels (1 mm) | 0.715 | -0.006 (-0.015 to 0.003) |
 | 64 pixels (1.5 mm) | 0.716 | -0.006 (-0.027 to 0.022) |
 | 48 pixels (2 mm) | 0.712 | -0.010 (-0.035 to 0.014) |
 | Motion correction between b-values | 0.715 | -0.006 (-0.019 to 0.008) |
+| DWI scaled on the crop, bright values kept | 0.780 | 0.058 (-0.033 to 0.134) |
+| **DWI scaled on the whole volume, bright values kept** | **0.883** | **0.161 (0.040 to 0.290)** |
+| DWI scaled on the body, bright values kept | 0.812 | 0.090 (-0.068 to 0.229) |
 
-- No setting passed the rule, so the preprocessing is unchanged.
+- The first version cut off values above the 99th percentile of the crop. On average this removed the detail in 41% of the tumour in DWI and 9% in T2-weighted scans. Both scales now keep bright values.
+- The last three rows were added after this problem was found in the first run. The choice between them, by highest DWI ICC, was fixed before they were run.
+- Scaling DWI on the whole volume is now used. Its DWI ICC is 0.91, against 0.59 for the first version. After removing differences between hospitals it is 0.86, against 0.47.
+- Resolution is unchanged and there is no motion correction, because neither improved repeatability.
 - Mean tumour ADC is highly repeatable (ICC 0.97, within-patient variation 5.4%).
-- In 91 of the 108 scans, at least 10% of the tumour is at the top of the DWI scale, so bright detail is lost. Scaling on the body lowers this to 45 scans.
 - Each repeat has its own hand-drawn mask, so the differences include drawing as well as scanning. T2-weighted scans were not repeated and could not be tested.
 
 ## Patient splits and baseline

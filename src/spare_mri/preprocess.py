@@ -12,6 +12,8 @@ from spare_mri.config import load_config
 from spare_mri.download import series_folder
 
 ADC_MAX = 3.0  # 10^-3 mm2/s, about the value of free water at body temperature
+# Several processes run at once, so each one gets a small share of the processor.
+sitk.ProcessObject.SetGlobalDefaultNumberOfThreads(2)
 
 
 def read_images(folder):
@@ -102,7 +104,7 @@ def align(moving, fixed):
     method = sitk.ImageRegistrationMethod()
     method.SetMetricAsMattesMutualInformation(50)
     method.SetMetricSamplingStrategy(method.REGULAR)
-    method.SetMetricSamplingPercentage(0.2)
+    method.SetMetricSamplingPercentage(0.2, seed=42)
     method.SetInterpolator(sitk.sitkLinear)
     method.SetOptimizerAsRegularStepGradientDescent(learningRate=4, minStep=0.05, numberOfIterations=200)
     method.SetShrinkFactorsPerLevel([4, 2, 1])
@@ -137,7 +139,7 @@ def process_visit(rows, scans, size_mm, pixels):
 
     # Channels: DWI at b=800, ADC, T2-weighted.
     b800, t2w = crop(dwi[800]), crop(t2, t2_shift)
-    image = np.stack([rescale(b800, b800), np.clip(crop(adc), 0, ADC_MAX), rescale(t2w, t2w)], axis=1)
+    image = np.stack([rescale(b800, sitk.GetArrayViewFromImage(dwi[800])), np.clip(crop(adc), 0, ADC_MAX), rescale(t2w, t2w)], axis=1)
 
     tumour = sitk.GetArrayViewFromImage(mask) > 0
     measures = {
