@@ -86,6 +86,25 @@ Each visit is an array of (slice, channel, 128, 128) covering 96 × 96 mm around
 - Two T2-weighted scans were taken in another position and are shifted to match the DWI, to within about one slice (4 mm).
 - Crops are placed with the ACRIN tumour masks, so results from them are a best case until step 3 replaces the masks.
 
+### Repeat-scan check
+
+`uv run python -m spare_mri.repeat` takes about 3 minutes. It compares preprocessing settings on the 54 patients whose DWI was scanned twice at one visit, using five measurements of the tumour (mean, spread, 10th and 90th percentile, gradient) in both DWI and ADC. A setting replaces the current one only if the 99% interval of its gain in mean ICC is above zero. This rule was committed before the first full run, and pCR results are not used.
+
+| Setting | Mean ICC | Gain (99% interval) |
+|---|---|---|
+| Current: scaled on the crop, 128 pixels, no motion correction | 0.722 | |
+| DWI scaled on the whole volume | 0.827 | 0.105 (-0.053 to 0.237) |
+| DWI scaled on the body | 0.780 | 0.058 (-0.096 to 0.205) |
+| 96 pixels (1 mm) | 0.715 | -0.006 (-0.015 to 0.003) |
+| 64 pixels (1.5 mm) | 0.716 | -0.006 (-0.027 to 0.022) |
+| 48 pixels (2 mm) | 0.712 | -0.010 (-0.035 to 0.014) |
+| Motion correction between b-values | 0.715 | -0.006 (-0.019 to 0.008) |
+
+- No setting passed the rule, so the preprocessing is unchanged.
+- Mean tumour ADC is highly repeatable (ICC 0.97, within-patient variation 5.4%).
+- In 91 of the 108 scans, at least 10% of the tumour is at the top of the DWI scale, so bright detail is lost. Scaling on the body lowers this to 45 scans.
+- Each repeat has its own hand-drawn mask, so the differences include drawing as well as scanning. T2-weighted scans were not repeated and could not be tested.
+
 ## Patient splits and baseline
 
 ```
