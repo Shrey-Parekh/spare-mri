@@ -2,6 +2,9 @@
 
 Rule, set before seeing any result: a setting replaces the current one only if it raises the mean ICC
 and the 99% interval of the gain is above zero. pCR results are not used.
+
+The first scale cut off the brightest part of most tumours, so it has to be replaced. Of the three uncut
+scales, the one with the highest mean DWI ICC is used. This was also set before seeing their results.
 """
 
 from concurrent.futures import ProcessPoolExecutor
@@ -13,17 +16,20 @@ import SimpleITK as sitk
 
 from spare_mri.config import load_config
 from spare_mri.download import series_folder
-from spare_mri.preprocess import ADC_MAX, crop_grid, fit_adc, mask_on, read_dwi, read_images, sort_slices
+from spare_mri.preprocess import ADC_MAX, crop_grid, fit_adc, mask_on, read_dwi, read_images, rescale, sort_slices
 
-CURRENT = {"scale": "crop", "pixels": 128, "motion": "none"}
+FIRST = {"scale": "crop", "cut": True, "pixels": 128, "motion": "none"}
 SETTINGS = {
-    "current": CURRENT,
-    "scale on whole volume": CURRENT | {"scale": "volume"},
-    "scale on body": CURRENT | {"scale": "body"},
-    "96 pixels (1 mm)": CURRENT | {"pixels": 96},
-    "64 pixels (1.5 mm)": CURRENT | {"pixels": 64},
-    "48 pixels (2 mm)": CURRENT | {"pixels": 48},
-    "motion corrected": CURRENT | {"motion": "checked"},
+    "first version": FIRST,
+    "scale on whole volume": FIRST | {"scale": "volume"},
+    "scale on body": FIRST | {"scale": "body"},
+    "96 pixels (1 mm)": FIRST | {"pixels": 96},
+    "64 pixels (1.5 mm)": FIRST | {"pixels": 64},
+    "48 pixels (2 mm)": FIRST | {"pixels": 48},
+    "motion corrected": FIRST | {"motion": "checked"},
+    "scale on crop, uncut": FIRST | {"cut": False},
+    "scale on whole volume, uncut": FIRST | {"scale": "volume", "cut": False},
+    "scale on body, uncut": FIRST | {"scale": "body", "cut": False},
 }
 MAX_SHIFT_MM = 5
 
@@ -70,7 +76,7 @@ def measure_scan(rows, scans, size_mm):
     mask = mask_on(dwi[0], sort_slices(read_images(folders["MASK"])))
     volume = sitk.GetArrayViewFromImage(dwi[800])
     body = sitk.GetArrayViewFromImage(sitk.OtsuThreshold(dwi[0], 0, 1)) > 0
-    adc = {"none": fit_adc(dwi), "checked": fit_adc(correct_motion(dwi, crop_grid(mask, size_mm, CURRENT["pixels"])))}
+    adc = {"none": fit_adc(dwi), "checked": fit_adc(correct_motion(dwi, crop_grid(mask, size_mm, FIRST["pixels"])))}
 
     records = []
     for name, s in SETTINGS.items():
@@ -78,8 +84,8 @@ def measure_scan(rows, scans, size_mm):
         tumour = resample(mask, grid, sitk.sitkNearestNeighbor) > 0
         b800 = resample(dwi[800], grid)
         region = {"crop": b800, "volume": volume, "body": volume[body]}[s["scale"]]
-        low, high = np.percentile(region, [1, 99])
-        images = {"DWI": np.clip((b800 - low) / (high - low), 0, 1), "ADC": np.clip(resample(adc[s["motion"]], grid), 0, ADC_MAX)}
+        bright = rescale(b800, region)
+        images = {"DWI": np.minimum(bright, 1) if s["cut"] else bright, "ADC": np.clip(resample(adc[s["motion"]], grid), 0, ADC_MAX)}
         for channel, image in images.items():
             for feature, value in describe(image, tumour, size_mm / s["pixels"]).items():
                 records.append({"setting": name, "feature": f"{channel} {feature}", "value": value})
@@ -103,7 +109,7 @@ def icc(x):
 
 
 def compare(table, samples, seed):
-    """Return the mean ICC of each setting and its gain over the current one, resampling patients."""
+    """Return the mean ICC of each setting and its gain over the first version, resampling patients."""
     wide = table.pivot(index=["patient", "visit"], columns=["repeat", "setting", "feature"], values="value")
     features = list(table["feature"].unique())
     x = np.stack([[wide[r][s][features].to_numpy() for s in SETTINGS] for r in sorted(table["repeat"].unique())])
@@ -131,16 +137,17 @@ def main():
     rows = pd.read_csv(paths["processed"] / "downloads.csv")
     rows = rows.assign(repeat=rows["description"].str.extract(r"TrT(\d)")[0]).dropna(subset="repeat")
     work = partial(measure_pair, scans=paths["scans"], size_mm=cfg["crop"]["size_mm"])
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(12) as pool:
         table = pd.DataFrame([r for rs in pool.map(work, list(rows.groupby(["patient", "visit"]))) for r in rs])
     table.to_csv(paths["outputs"] / "repeat_measures.csv", index=False)
 
     summary, by_feature = compare(table, cfg["bootstrap_samples"], cfg["seed"])
-    summary.to_csv(paths["outputs"] / "repeat_summary.csv")
     by_feature.to_csv(paths["outputs"] / "repeat_icc.csv")
-    adc = table.query("setting == 'current' and feature == 'ADC mean'").pivot(index=["patient", "visit"], columns="repeat", values="value")
+    adc = table.query("setting == 'first version' and feature == 'ADC mean'").pivot(index=["patient", "visit"], columns="repeat", values="value")
     wcv = np.sqrt((adc.var(axis=1) / adc.mean(axis=1) ** 2).mean())
     print(f"{len(adc)} repeat pairs from {adc.index.get_level_values('patient').nunique()} patients, ADC mean wCV {wcv:.1%}\n")
+    summary["DWI ICC"] = by_feature.filter(like="DWI", axis=0).mean()
+    summary.to_csv(paths["outputs"] / "repeat_summary.csv")
     print(summary.round(3).to_string(), "\n")
     print(by_feature.round(2).to_string())
 

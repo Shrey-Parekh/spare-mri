@@ -68,10 +68,13 @@ def fit_adc(dwi):
     return adc
 
 
-def rescale(crop):
-    """Map the 1st to 99th percentile to 0-1, because DWI and T2 units differ between scanners."""
-    low, high = np.percentile(crop, [1, 99])
-    return np.clip((crop - low) / (high - low), 0, 1)
+def rescale(crop, region):
+    """Map the 1st to 99th percentile of a region to 0-1, because DWI and T2 units differ between scanners.
+
+    Brighter values stay above 1, because a tumour is often the brightest part of the scan.
+    """
+    low, high = np.percentile(region, [1, 99])
+    return np.maximum((crop - low) / (high - low), 0)
 
 
 def crop_grid(mask, size_mm, pixels):
@@ -133,7 +136,8 @@ def process_visit(rows, scans, size_mm, pixels):
         return sitk.GetArrayFromImage(sitk.Resample(volume, grid, shift, method))
 
     # Channels: DWI at b=800, ADC, T2-weighted.
-    image = np.stack([rescale(crop(dwi[800])), np.clip(crop(adc), 0, ADC_MAX), rescale(crop(t2, t2_shift))], axis=1)
+    b800, t2w = crop(dwi[800]), crop(t2, t2_shift)
+    image = np.stack([rescale(b800, b800), np.clip(crop(adc), 0, ADC_MAX), rescale(t2w, t2w)], axis=1)
 
     tumour = sitk.GetArrayViewFromImage(mask) > 0
     measures = {

@@ -84,9 +84,15 @@ def test_adc_fit_recovers_the_true_value():
 
 def test_rescale_ignores_scanner_units():
     crop = np.random.default_rng(0).normal(50, 5, (3, 16, 16))
-    out = rescale(crop)
-    assert (out.min(), out.max()) == (0, 1)
-    np.testing.assert_allclose(rescale(crop * 7 + 100), out)
+    out = rescale(crop, crop)
+    np.testing.assert_allclose(rescale(crop * 7 + 100, crop * 7 + 100), out)
+    assert out.min() == 0
+
+
+def test_rescale_keeps_bright_detail():
+    crop = np.arange(1000.0)
+    out = rescale(crop, crop)
+    assert np.all(np.diff(out[-20:]) > 0)
 
 
 def test_repeated_slice_replaces_the_first_one():
