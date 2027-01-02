@@ -172,6 +172,10 @@ The plan was first 250 epochs. It was changed to 100 on 2027-01-02 to save time,
 - Keeping only the largest spot is worse: 73 tumours found and an ADC ICC of 0.45.
 - The ICC of the ADC change from V0 to V1 is 0.29, so these outlines cannot replace the masks yet.
 
+### 150 epochs
+
+Fold 0 is trained again from the start for 150 epochs, with `--folds 0 --trainer nnUNetTrainer_150epochs`. Nothing else changes, and the same 90 visits are scored. Rule, set on 2027-01-02 before this run: 150 epochs replaces 100 only if mean Dice rises by at least 0.02 and the 95% interval of the gain, resampling patients, is above zero. Both results will be reported.
+
 ## Rules
 
 - Split by patient. All visits from one patient stay in one split.

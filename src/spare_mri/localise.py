@@ -7,6 +7,7 @@ import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,6 +41,7 @@ def make_splits(folds, visits):
 
 def run(command, root, *args):
     folders = {f"nnUNet_{name}": str(root / name) for name in ("raw", "preprocessed", "results")}
+    folders["nnUNet_extTrainer"] = str(Path(__file__).parent / "trainers")
     subprocess.run([f"{sys.prefix}/Scripts/{command}", *args], env=os.environ | folders, check=True)
 
 
