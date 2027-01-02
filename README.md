@@ -132,6 +132,24 @@ The second fits logistic regressions that predict non-pCR, and writes prediction
 - ADC change uses the ACRIN tumour masks.
 - `cohort.csv` also marks the 190 patients in the published BMMR2 challenge split (117 training, 73 test). These folds include its test patients, so a comparison with BMMR2 results needs a model developed on its training patients only.
 
+## Tumour finder
+
+nnU-Net learns to outline the tumour from DWI, ADC and T2-weighted scans. The ACRIN masks are used as training labels only. Needs an NVIDIA graphics card with 8 GB of memory, and about 20 GB of disk space at `paths.nnunet`.
+
+```
+uv run python -m spare_mri.localise prepare
+uv run python -m spare_mri.localise train
+```
+
+The first command takes about 5 minutes. It saves the whole scan of each visit, so the tumour position is not given away, and uses the same 5 patient folds as every other model. The second trains all folds. It can be stopped and run again, and continues from the last checkpoint.
+
+One epoch takes 131 seconds on an RTX 4060 Ti, so 250 epochs on 5 folds take about 46 hours. A 5-epoch test on fold 0 ran to the end. Its scores are not results.
+
+Fixed before the full training:
+
+- 3D full-resolution model, 250 epochs, final checkpoint. Each patient is outlined by the model that did not train on them.
+- Measures: Dice per visit, share of tumours found (any overlap), and agreement of tumour ADC and volume with the ACRIN masks.
+
 ## Rules
 
 - Split by patient. All visits from one patient stay in one split.

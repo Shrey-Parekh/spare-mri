@@ -63,17 +63,26 @@ def prepare(cfg):
     (paths["nnunet"] / "preprocessed" / DATASET / "splits_final.json").write_text(json.dumps(splits))
 
 
+def train(cfg, folds, trainer):
+    """Train each fold in turn. Finished folds are skipped and a stopped fold continues from its last checkpoint."""
+    root = cfg["paths"]["nnunet"]
+    for fold in folds:
+        done = root / "results" / DATASET / f"{trainer}__nnUNetPlans__{CONFIGURATION}" / f"fold_{fold}" / "validation" / "summary.json"
+        if not done.exists():
+            run("nnUNetv2_train", root, "1", CONFIGURATION, str(fold), "-tr", trainer, "--c")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=["prepare", "train"])
-    parser.add_argument("--fold", type=int)
+    parser.add_argument("--folds", type=int, nargs="+", help="all folds if left out")
     parser.add_argument("--trainer", default="nnUNetTrainer_250epochs")
     args = parser.parse_args()
     cfg = load_config()
     if args.step == "prepare":
         prepare(cfg)
     else:
-        run("nnUNetv2_train", cfg["paths"]["nnunet"], "1", CONFIGURATION, str(args.fold), "-tr", args.trainer)
+        train(cfg, args.folds or range(cfg["folds"]), args.trainer)
 
 
 if __name__ == "__main__":
