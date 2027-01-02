@@ -4,7 +4,7 @@ import pytest
 import SimpleITK as sitk
 
 from spare_mri import localise
-from spare_mri.localise import export_visit, make_splits
+from spare_mri.localise import export_visit, make_splits, measure
 from spare_mri.preprocess import mask_on, to_volume
 from test_preprocess import make_slices, tumour_pixels
 
@@ -35,3 +35,19 @@ def test_export_keeps_mask_on_the_tumour(tmp_path, monkeypatch, turned):
     for i, tumour_value in ((0, 1000), (1, 0), (2, 1000)):
         image = sitk.GetArrayFromImage(sitk.ReadImage(tmp_path / "imagesTr" / f"P_V0_{i:04}.nii.gz"))
         np.testing.assert_allclose(image[label > 0], tumour_value, atol=1e-3)
+
+
+def test_measure():
+    mask, outline = np.zeros((2, 3, 8, 8), bool)
+    mask[1, 2:4, 2:4] = True
+    outline[1, 2:4, 3:5] = True  # half on the tumour
+    outline[1, 7, 7] = True  # a separate false spot
+    adc = np.where(mask, 1.0, 2.0)
+    m = measure(outline, mask, adc, 0.5)
+    assert (m["found"], m["covered"], m["false_spots"]) == (True, 0.5, 1)
+    assert m["dice"] == pytest.approx(4 / 9)
+    assert (m["volume"], m["volume_mask"], m["adc"], m["adc_mask"]) == (2.5, 2, 1.6, 1)
+
+    empty = measure(mask & False, mask, adc, 0.5)
+    assert (empty["dice"], empty["found"], empty["false_spots"]) == (0, False, 0)
+    assert np.isnan(empty["adc"])

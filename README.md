@@ -139,9 +139,10 @@ nnU-Net learns to outline the tumour from DWI, ADC and T2-weighted scans. The AC
 ```
 uv run python -m spare_mri.localise prepare
 uv run python -m spare_mri.localise train
+uv run python -m spare_mri.localise score
 ```
 
-The first command takes about 5 minutes. It saves the whole scan of each visit, so the tumour position is not given away, and uses the same 5 patient folds as every other model. The second trains all folds. It can be stopped and run again, and continues from the last checkpoint.
+The first command takes about 5 minutes. It saves the whole scan of each visit, so the tumour position is not given away, and uses the same 5 patient folds as every other model. The second trains all folds. It can be stopped and run again, and continues from the last checkpoint. The third compares the outlines with the ACRIN masks at the original scan size. Add `--folds 0` to train or score one fold.
 
 One epoch takes 131 seconds on an RTX 4060 Ti, so 100 epochs on 5 folds take about 19 hours. The graphics card sets the speed: it is fully used, and loading the data adds no delay. A 5-epoch test on fold 0 ran to the end. Its scores are not results.
 
@@ -153,6 +154,23 @@ Fixed before the full training:
 - Measures: Dice per visit, share of tumours found (any overlap), and agreement of tumour ADC and volume with the ACRIN masks.
 
 The plan was first 250 epochs. It was changed to 100 on 2027-01-02 to save time, after 8 epochs on fold 0 and before any full result. If the outlines are poor, a longer training will be tried and both will be reported.
+
+### Fold 0 after 100 epochs
+
+90 visits from 45 patients the model did not train on. The targets were set before this result.
+
+| Measure | Result | Target |
+|---|---|---|
+| Mean Dice | 0.49 (95% interval 0.43 to 0.54), median 0.58 | 0.70 |
+| Tumours found | 82 of 90 | 81 |
+| ICC of tumour ADC with the mask | 0.54 | 0.90 |
+| ICC of tumour volume with the mask | 0.83 | |
+
+- Dice is 0.58 at V0 and 0.39 at V1. All 45 tumours are found at V0 and 37 at V1.
+- Dice is 0.25 for the 21 tumours under 1 ml, and 0.53 to 0.59 for larger ones.
+- 52 visits have at least one false spot. With every false spot removed, using the masks, the ADC ICC would be 0.89 on the 82 visits where the tumour was found.
+- Keeping only the largest spot is worse: 73 tumours found and an ADC ICC of 0.45.
+- The ICC of the ADC change from V0 to V1 is 0.29, so these outlines cannot replace the masks yet.
 
 ## Rules
 
