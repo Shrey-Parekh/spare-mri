@@ -143,12 +143,16 @@ uv run python -m spare_mri.localise train
 
 The first command takes about 5 minutes. It saves the whole scan of each visit, so the tumour position is not given away, and uses the same 5 patient folds as every other model. The second trains all folds. It can be stopped and run again, and continues from the last checkpoint.
 
-One epoch takes 131 seconds on an RTX 4060 Ti, so 250 epochs on 5 folds take about 46 hours. A 5-epoch test on fold 0 ran to the end. Its scores are not results.
+One epoch takes 131 seconds on an RTX 4060 Ti, so 100 epochs on 5 folds take about 19 hours. The graphics card sets the speed: it is fully used, and loading the data adds no delay. A 5-epoch test on fold 0 ran to the end. Its scores are not results.
+
+The exported scans were checked for all 450 visits. Every mask lies where its DICOM file places it, all three channels cover the tumour and share one grid, no scan is repeated, and no patient is in both the training and test part of a fold.
 
 Fixed before the full training:
 
-- 3D full-resolution model, 250 epochs, final checkpoint. Each patient is outlined by the model that did not train on them.
+- 3D full-resolution model, 100 epochs, final checkpoint. Each patient is outlined by the model that did not train on them.
 - Measures: Dice per visit, share of tumours found (any overlap), and agreement of tumour ADC and volume with the ACRIN masks.
+
+The plan was first 250 epochs. It was changed to 100 on 2027-01-02 to save time, after 8 epochs on fold 0 and before any full result. If the outlines are poor, a longer training will be tried and both will be reported.
 
 ## Rules
 

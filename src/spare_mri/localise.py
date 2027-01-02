@@ -76,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=["prepare", "train"])
     parser.add_argument("--folds", type=int, nargs="+", help="all folds if left out")
-    parser.add_argument("--trainer", default="nnUNetTrainer_250epochs")
+    parser.add_argument("--trainer", default="nnUNetTrainer_100epochs")
     args = parser.parse_args()
     cfg = load_config()
     if args.step == "prepare":
