@@ -2,6 +2,7 @@
 paths:
   raw: data/raw
   scans: D:/spare-mri/scans   # about 70 GB, change this on another computer
+  nnunet: D:/spare-mri/nnunet # tumour finder data and models
   processed: data/processed
   outputs: outputs
 

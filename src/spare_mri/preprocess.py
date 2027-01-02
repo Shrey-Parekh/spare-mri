@@ -117,7 +117,8 @@ def align(moving, fixed):
     return min(results, key=lambda r: r[0])[1]
 
 
-def process_visit(rows, scans, size_mm, pixels):
+def load_visit(rows, scans):
+    """Return the DWI, T2-weighted scan, tumour mask, T2 shift and whether the second DWI set was used."""
     rows = rows.assign(folder=[series_folder(scans, r) for r in rows.itertuples()])
     t2_slices = sort_slices(read_images(rows.loc[rows["scan"].eq("T2W"), "folder"].item()))
     dwi_rows = rows[rows["scan"].isin(["DWI", "MASK"])]
@@ -127,12 +128,15 @@ def process_visit(rows, scans, size_mm, pixels):
     chosen = choose_dwi(sets, t2_slices[0].FrameOfReferenceUID)
 
     dwi, t2 = read_dwi(chosen["DWI"]), to_volume(t2_slices)
-    adc = fit_adc(dwi)
-    mask = mask_on(adc, chosen["MASK"])
-    grid = crop_grid(mask, size_mm, pixels)
-
     same_position = chosen["MASK"][0].FrameOfReferenceUID == t2_slices[0].FrameOfReferenceUID
     t2_shift = sitk.TranslationTransform(3) if same_position else align(t2, dwi[0])
+    return dwi, t2, mask_on(dwi[0], chosen["MASK"]), t2_shift, chosen is not sets[0]
+
+
+def process_visit(rows, scans, size_mm, pixels):
+    dwi, t2, mask, t2_shift, second_dwi = load_visit(rows, scans)
+    adc = fit_adc(dwi)
+    grid = crop_grid(mask, size_mm, pixels)
 
     def crop(volume, shift=sitk.TranslationTransform(3), method=sitk.sitkLinear):
         return sitk.GetArrayFromImage(sitk.Resample(volume, grid, shift, method))
@@ -147,8 +151,8 @@ def process_visit(rows, scans, size_mm, pixels):
         "volume_ml": tumour.sum() * np.prod(mask.GetSpacing()) / 1000,
         "in_crop": covered(grid, mask, tumour),
         "in_t2": covered(t2, mask, tumour, t2_shift),
-        "second_dwi": chosen is not sets[0],
-        "t2_shift_mm": 0 if same_position else np.linalg.norm(t2_shift.TransformPoint((0, 0, 0))),
+        "second_dwi": second_dwi,
+        "t2_shift_mm": np.linalg.norm(t2_shift.TransformPoint((0, 0, 0))),
     }
     return image.astype(np.float32), crop(mask, method=sitk.sitkNearestNeighbor), measures
 
